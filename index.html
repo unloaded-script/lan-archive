@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lan’s Archive</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#B3FFB3;--card:#fafdfa;--ink:#27402d;--line:#8fdd8f;--accent:#B3FFB3;color-scheme:light}
+:root[data-theme=dark]{--bg:#142018;--card:#1d2d22;--ink:#e3f3e5;--line:#34503c;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Nunito,system-ui,sans-serif}
+header,main{max-width:1000px;margin:auto;padding:24px 16px}
+header{text-align:center}
+h1{font-size:clamp(2.2rem,7vw,3.8rem);margin:32px 0 0;line-height:1.2}
+header p{margin:8px 0 20px}
+nav{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+button{font:inherit;padding:6px 16px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--ink);border-color:var(--ink);color:var(--card)}
+#theme{position:absolute;top:12px;right:16px}
+::selection{background:var(--accent);color:#1c3322}
+main{display:grid;gap:24px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));align-items:start}
+figure{margin:0;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:0 8px 24px rgba(60,130,70,.1)}
+video,img,iframe{display:block;width:100%;border:0;border-radius:14px}
+video,iframe{aspect-ratio:16/9}
+audio{width:100%}
+figcaption{padding:10px 6px 4px;font-weight:700}
+.social{padding:4px 6px;overflow-wrap:anywhere}
+.social input{font:inherit;box-sizing:border-box;width:100%;margin-top:6px;padding:6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.social form button{margin-top:6px}
+.social ul{list-style:none;padding:0;max-height:180px;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <button id="theme" type="button"></button>
+  <h1>Lan’s Archive</h1>
+  <p>Videos, photos and audio I’ve made.</p>
+  <nav></nav>
+</header>
+<main></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// PASTE YOUR SUPABASE DETAILS HERE
+const SUPABASE_URL = "";
+const SUPABASE_KEY = ""; // the publishable (or anon) key, never the secret key
+const db = SUPABASE_URL && window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text || "" });
+
+function social(p) {
+  const box = el("div"); box.className = "social";
+  if (!db) return box;
+  const like = el("button", "♡ Like"), list = el("ul"), form = el("form");
+  const name = Object.assign(el("input"), { placeholder: "Your name", maxLength: 40, required: true });
+  const text = Object.assign(el("input"), { placeholder: "Add a comment", maxLength: 500, required: true });
+  const send = el("button", "Post comment"), note = el("small");
+  form.append(name, text, send, note);
+  box.append(like, list, form);
+
+  const key = "liked:" + p.src;
+  let liked = false; try { liked = !!localStorage.getItem(key); } catch {}
+  async function count() {
+    const { count: n, error } = await db.from("likes").select("*", { count: "exact", head: true }).eq("post", p.src);
+    like.textContent = (liked ? "♥ Liked " : "♡ Like ") + (error ? "" : n);
+    like.disabled = liked;
+  }
+  like.onclick = async () => {
+    like.disabled = true;
+    const { error } = await db.from("likes").insert({ post: p.src });
+    if (!error) { liked = true; try { localStorage.setItem(key, "1"); } catch {} }
+    count();
+  };
+  async function comments() {
+    const { data, error } = await db.from("comments").select("name, body").eq("post", p.src).order("created_at");
+    if (error) { note.textContent = "Couldn’t load comments."; return; }
+    list.replaceChildren(...data.map(c => {
+      const li = el("li"); li.append(el("b", c.name + ": "), c.body); return li;
+    }));
+  }
+  form.onsubmit = async e => {
+    e.preventDefault();
+    send.disabled = true;
+    const { error } = await db.from("comments").insert({ post: p.src, name: name.value.trim(), body: text.value.trim() });
+    send.disabled = false;
+    note.textContent = error ? " Couldn’t post. Try again." : "";
+    if (!error) { text.value = ""; comments(); }
+  };
+  count(); comments();
+  return box;
+}
+
+// ADD YOUR POSTS HERE, newest first.
+// type: "video", "image", "audio" or "youtube"
+// src: a file in your media folder, or a YouTube video ID
+const posts = [
+  { type: "video", category: "anime", title: "Elma and Tohru AMV", src: "media/Elma And Tohru AMV.mp4" },
+  { type: "video", category: "anime", title: "Elma's Edit", src: "media/Elma Edit.mp4" },
+  { type: "video", category: "anime", title: "Elma And Tohru Edit", src: "media/Elma And Tohru Edit.mp4" },
+  { type: "video", category: "anime", title: "Anby Edit", src: "media/Anby Edit.mp4" },
+  { type: "video", category: "anime", title: "Haru or Haruhi?", src: "media/Haru or Haruhi.mp4" },
+  { type: "video", category: "dandysworld", title: "Connie and Soulvester?👀", src: "media/Connie and Soulvester.mp4" },
+];
+
+
+const main = document.querySelector("main"), nav = document.querySelector("nav");
+function player(p) {
+  const el = document.createElement({video:"video",audio:"audio",image:"img",youtube:"iframe"}[p.type]);
+  if (p.type === "youtube") { el.src = "https://www.youtube.com/embed/" + p.src; el.allowFullscreen = true; el.title = p.title; }
+  else el.src = p.src;
+  if (p.type === "video" || p.type === "audio") { el.controls = true; el.preload = "metadata"; }
+  if (p.type === "image") { el.alt = p.title; el.loading = "lazy"; }
+  return el;
+}
+function show(filter) {
+  main.replaceChildren(...posts.filter(p => filter === "all" || p.category === filter).map(p => {
+    const f = document.createElement("figure"), c = document.createElement("figcaption");
+    c.textContent = p.title; f.append(player(p), c, social(p)); return f;
+  }));
+  [...nav.children].forEach(b => b.setAttribute("aria-pressed", b.dataset.f === filter));
+}
+for (const [f, label] of [["all","All"], ["dandysworld", "Dandy's World"], ["anime", "Anime"]]) {
+  const b = document.createElement("button");
+  b.textContent = label; b.dataset.f = f; b.onclick = () => show(f); nav.append(b);
+}
+show("all");
+
+// Dark mode: follows the device until the visitor picks one
+const root = document.documentElement, btn = document.querySelector("#theme");
+const system = matchMedia("(prefers-color-scheme: dark)");
+let saved; try { saved = localStorage.getItem("theme"); } catch {}
+function setTheme(t) {
+  root.dataset.theme = t;
+  btn.textContent = t === "dark" ? "Light mode" : "Dark mode";
+}
+btn.onclick = () => {
+  saved = root.dataset.theme === "dark" ? "light" : "dark";
+  try { localStorage.setItem("theme", saved); } catch {}
+  setTheme(saved);
+};
+system.addEventListener("change", () => { if (!saved) setTheme(system.matches ? "dark" : "light"); });
+setTheme(saved || (system.matches ? "dark" : "light"));
+</script>
+</body>
+</html>
